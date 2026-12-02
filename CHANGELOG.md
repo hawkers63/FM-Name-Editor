@@ -1,20 +1,25 @@
 # Changelog
 
-Release: 3.14
-Status: released
-Application on disk: 3.14
+Release: 3.15
+Status: prepared locally; not yet published
+Application on disk: 3.15
 
-The source on disk reports `VERSION = "3.14"`. The launcher banner says v3.14.
+The source on disk reports `VERSION = "3.15"`. The launcher banner says v3.15.
 
 ## Unreleased
+
+## 3.15 (2 December 2026)
 
 Session 30 - easier Batch rename review:
 
 - **Changed words marked.** In the Batch rename preview, Current and Proposed mark the exact words that change, not the whole cell. A rule that changes a name in several places marks each place. The mark is bold as well as coloured: struck through in Current, underlined in Proposed. The plain text stays the cell's text for screen readers, which also hear which words changed.
-- **Source file and line.** A new Source file and line column names where each override sits when an entity has more than one override for the same field (for example the same ID in two files). The tooltip still gives file and line for every row, alongside the changed text.
+- **Source file and line.** A new Source file and line column names where each override sits when an entity has more than one override for the same field (for example the same ID in two files). The tooltip still gives file and line for every row. Its changed-text line still uses the older single-range method (one span from the first difference to the last), so on a name changed in several places it can differ from the word marks.
 - **Unticks survive a refresh.** A line you untick stays unticked when you adjust the rule, as long as its current and proposed text are exactly the same. A new or different proposal is ticked as usual.
 - **Unchanged.** Apply is still memory-only and one Undo step; Save and Deploy keep their review and backups. No new action, key or package.
 - **Verification.** New `Session30BatchReview` (6), including two overrides for one ID and field in different files, repeated changes in one name, an equivalent refresh, one Undo, and a 4,300-entity preview inside a second. Session15BatchRename (with the 150% fit check), Session16 and Session17 pass.
+- **Known limitations.** The tooltip's changed text can disagree with the word marks (above). A long name is clipped at the cell edge, not shortened with an ellipsis. A screen reader may read quote marks around the changed words.
+
+- **Release verification.** Full offscreen Windows suite: 473 tests passed in 105.911 seconds, none skipped.
 
 ## 3.14 (28 November 2026)
 

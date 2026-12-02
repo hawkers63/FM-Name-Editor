@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FM Name Editor v3.14
+FM Name Editor v3.15
 ====================
 Copyright (c) 2026 onwards Mark Hawksworth (hawkers63). All rights reserved.
 Proprietary and confidential. No copying, distribution, modification,
@@ -84,6 +84,11 @@ organises File sections into a tree, and adds F3 to hide the sidebar.
 Release 3.14 adds a notification-area icon with Show, optional Minimise
 to tray and Quit through the existing unsaved-changes confirmation.
 
+Release 3.15 makes Batch rename previews easier to review: the exact
+changed words are marked in Current and Proposed, the source file and
+line show when a field has several overrides, and an explicit untick
+survives a preview refresh.
+
 Requires:  pip install PySide6
 Run:       python fm_name_editor.py [file1.lnc file2.lnc ...]
 
@@ -131,7 +136,7 @@ from datetime import datetime
 from pathlib import Path
 
 APP_NAME = "FM Name Editor"
-VERSION = "3.14"
+VERSION = "3.15"
 
 COPYRIGHT_FULL = (
     "Copyright (c) 2026 onwards Mark Hawksworth (hawkers63). All rights reserved.")
@@ -573,7 +578,8 @@ USER_GUIDE = (
      "words are marked in bold, struck through in Current and underlined in Proposed, "
      "so a rule that changes a name in several places marks each place. When a field "
      "has more than one override (for example the same ID in two files), the Source "
-     "column names the file and line of each. A line you untick stays unticked while "
+     "file and line column says where each one sits. A line you untick stays "
+     "unticked while "
      "you adjust the rule, as long as its current and proposed text are unchanged; a "
      "new or different proposal is ticked as usual. Apply is one undo step and writes "
      "nothing. "

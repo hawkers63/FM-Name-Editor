@@ -26,6 +26,15 @@ and Codex CLI. Update it at the end of every session.
 - Documents: user guide (Select similar names and batch rename section); CHANGELOG (Unreleased); this entry (Session 25 moved to the archive); `notes/release_handoff.md`.
 - Tests: new `Session30BatchReview` (6), failing first (5 red). Targeted run `Session15BatchRename`, `Session16`, `Session17`, `Session30`: 71 tests OK (includes the 150% display fit check). The 4,300-entity timing is inside the new class. Full suite not run (Eve runs it).
 
+### Eve release preparation - 2 December 2026
+
+- Reviewed `b70c4a0` against note 12 proposal 1: in scope, no private files, no playthrough details, licence and headers intact. No blocking code issues.
+- Source, launcher banner and release documents synchronised to 3.15; the release is prepared locally and not published. Wording fixes: the user guide names the column by its header (Source file and line); the CHANGELOG says the tooltip still uses the older single-range method.
+- Known limitations (also in the release notes): the tooltip's changed text can disagree with the word marks; long names are clipped, not elided; a screen reader may read quote marks around changed words. The marks have not been checked with real text on the desktop (the offscreen font shows boxes).
+- `Session7Speed` (one-second cap on loading both live files) is sensitive to machine load: it failed in two earlier full runs (load 1.08 s and 1.18 s) while other programs were busy, and failed the same way on the released 3.14 source at the same time, so it is not a Session 30 regression. The final full run, with Hawkeye quiet, passed.
+- Full offscreen Windows suite: 473 tests passed in 105.911 seconds, none skipped. Log stays in ignored notes/full_suite_3.15.log. Python 3.11.1 with PySide6 6.12 now lives under D:\AppData\Local\Programs\Python\Python311. The launcher and the build script now prefer that Python (`fix: point launcher and build script at the relocated Python 3.11`).
+- Push and publication await Mark's explicit approval.
+
 ### In progress
 
 - Nothing.

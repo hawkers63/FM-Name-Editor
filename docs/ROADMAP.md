@@ -12,7 +12,7 @@ changes.
 
 ## Now
 
-- **Release 3.14** (28 November 2026). Notification-area icon with Show, optional Minimise to tray and safe Quit.
+- **Release 3.15** (2 December 2026). Batch rename review: the exact changed words marked, source file and line for shared fields, and explicit unticks kept across a refresh. Prepared locally; awaits publication approval.
 
 ## Next
 
@@ -25,6 +25,7 @@ changes.
 
 Public releases already shipped (see `CHANGELOG.md` and the GitHub tags):
 
+- 3.14 — notification-area icon with Show, optional Minimise to tray and safe Quit
 - 3.13 — compact inspector, File sections tree and F3 sidebar control
 - 3.12 — left-hand view rail, 30-pixel grid rows and one filter bar
 - 3.11.1 — clear stale restore flags after a snapshot roll back

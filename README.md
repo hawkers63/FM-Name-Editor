@@ -8,19 +8,19 @@
 
 A Windows desktop editor for Football Manager 27 `.lnc` name files. Change club, competition, stadium, and related spellings, carry your edits across from an older game's files by database ID, and write the file back safely.
 
-[![Release v3.14](https://img.shields.io/badge/Release-v3.14-8b5cf6)](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v3.14)
+[![Release v3.15](https://img.shields.io/badge/Release-v3.15-8b5cf6)](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v3.15)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](https://github.com/hawkers63/FM-Name-Editor)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/GUI-PySide6%20(Qt%206)-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
-[![Tests](https://img.shields.io/badge/Tests-467-success)](tests/test_engine.py)
+[![Tests](https://img.shields.io/badge/Tests-473-success)](tests/test_engine.py)
 [![Licence](https://img.shields.io/badge/Licence-Proprietary%20%2F%20All%20Rights%20Reserved-red)](LICENSE)
 
 [![Download the .exe](https://img.shields.io/badge/Download-FM%20Name%20Editor.exe-7859cb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/hawkers63/FM-Name-Editor/releases/latest)
 
 <sub>
-Release: 3.14
-Status: released
-Application on disk: 3.14
+Release: 3.15
+Status: prepared locally; not yet published
+Application on disk: 3.15
 </sub>
 
 </div>
@@ -49,6 +49,8 @@ FM Name Editor turns those files into a searchable grid, keeps a record of what 
 ---
 
 ## ✨ Key features
+
+**New in 3.15:** Batch rename previews mark the exact words that change in Current and Proposed (struck through and underlined as well as coloured), show the source file and line when a field has several overrides, and keep a line you untick unticked while you adjust the rule.
 
 **New in 3.14:** A notification-area football icon with Show, optional Minimise to tray and Quit. Minimise to tray starts off, remembers your choice, and Quit preserves the usual unsaved-changes confirmation.
 
@@ -205,6 +207,7 @@ Game data and backups do not belong in this repository.
 
 | Release | Date | Highlights |
 | --- | --- | --- |
+| [**3.15**](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v3.15) | 2&nbsp;Dec&nbsp;2026 | Batch rename review: changed words marked, source file and line for shared fields, unticks kept across a refresh. |
 | [**3.14**](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v3.14) | 28&nbsp;Nov&nbsp;2026 | Tray icon with Show, optional Minimise to tray and safe Quit. |
 | [**3.13**](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v3.13) | 26&nbsp;Nov&nbsp;2026 | Compact inspector, File sections tree, F3 sidebar control and simpler collection creation. |
 | [**3.12**](https://github.com/hawkers63/FM-Name-Editor/tree/v3.12) | 25&nbsp;Nov&nbsp;2026 | A left-hand view rail, 30-pixel grid rows and a single filter bar with counts. |
@@ -231,6 +234,16 @@ Game data and backups do not belong in this repository.
 | [**2.0**](https://github.com/hawkers63/FM-Name-Editor/releases/tag/v2.0) | 11&nbsp;Nov&nbsp;2026 | 🧩 The Entities grid, accent-insensitive search, Quick load, Deploy, bulk tools, licensing toggle |
 
 Full version notes are in [CHANGELOG.md](CHANGELOG.md). Open a release below for its summary.
+
+<details>
+<summary><b>What 3.15 adds</b> &nbsp;·&nbsp; 2&nbsp;Dec&nbsp;2026</summary>
+
+- In Batch rename, Current and Proposed mark only the words that change, bold and coloured, struck through in Current and underlined in Proposed. A rule that changes a name in several places marks each place.
+- A Source file and line column names where each override sits when a field has more than one (for example the same ID in two files).
+- A line you untick stays unticked when you adjust the rule, as long as its current and proposed text are unchanged. A new or different proposal is ticked as usual.
+- Apply is still memory-only and one Undo step. Menus, keyboard shortcuts and the command palette are unchanged.
+
+</details>
 
 <details>
 <summary><b>What 3.14 adds</b> &nbsp;·&nbsp; 28&nbsp;Nov&nbsp;2026</summary>
