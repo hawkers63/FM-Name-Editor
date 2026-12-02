@@ -12,7 +12,7 @@ changes.
 
 ## Now
 
-- **Release 3.15** (2 December 2026). Batch rename review: the exact changed words marked, source file and line for shared fields, and explicit unticks kept across a refresh. Prepared locally; awaits publication approval.
+- **Release 3.15** (2 December 2026). Batch rename review: the exact changed words marked, source file and line for shared fields, and explicit unticks kept across a refresh.
 
 ## Next
 

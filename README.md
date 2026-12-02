@@ -19,7 +19,7 @@ A Windows desktop editor for Football Manager 27 `.lnc` name files. Change club,
 
 <sub>
 Release: 3.15
-Status: prepared locally; not yet published
+Status: released
 Application on disk: 3.15
 </sub>
 

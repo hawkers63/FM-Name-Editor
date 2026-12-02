@@ -1,7 +1,7 @@
 # Changelog
 
 Release: 3.15
-Status: prepared locally; not yet published
+Status: released
 Application on disk: 3.15
 
 The source on disk reports `VERSION = "3.15"`. The launcher banner says v3.15.
