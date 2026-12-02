@@ -10,6 +10,40 @@ and Codex CLI. Update it at the end of every session.
 
 ---
 
+## 2 December 2026 (Europe/London) — Claude Code (Session 30)
+
+- **Tool:** Claude Code
+- **Model:** Claude Sonnet 5.5 (`claude-sonnet-5-5`)
+- **Brief:** Mark's pasted Session 30 brief: `notes/note_12.txt` proposal 1 only (Make Batch rename easier to review), on the 3.14 checkout. Implementation only: `VERSION`, launcher banner and release headers unchanged; no release number assigned.
+- **Branch / commit:** main, local commit `feat: make Batch rename previews easier to review`; not pushed, not tagged
+
+### Done this session
+
+- Engine: `changed_spans(before, after)` compares word by word (`difflib` on word, space and punctuation pieces) and returns the changed spans in each text, so a changed word is marked whole and a name changed in several places gives several spans. It serves every mode (replace, prefix, suffix, regex) without re-running the rule.
+- GUI: `BatchPreviewModel` gives Current and Proposed a `SPANS_ROLE` (cached per row) and an accessible text of the value plus the changed words; the whole-cell colour and bold are gone. New `ChangeSpanDelegate` paints the spans bold and coloured, struck through in Current and underlined in Proposed (the non-colour cue); display text is unchanged. New last column Source file and line: in-cell text only when the entity has more than one override for that slot; the tooltip keeps file and line on every row and now shows it under the changed text.
+- Tick retention: `refresh_preview` remembers changed, unticked rows keyed by (line, current, proposed) and re-unticks the same key after a refresh; a new or different proposal gets the usual tick. Tick all / Untick all / Invert count as explicit as they set `included`.
+- Choices made where the brief was silent: word-level spans, strikethrough/underline as the cue, the Source column as the last column (existing column numbers unchanged), shown only for shared fields.
+- Documents: user guide (Select similar names and batch rename section); CHANGELOG (Unreleased); this entry (Session 25 moved to the archive); `notes/release_handoff.md`.
+- Tests: new `Session30BatchReview` (6), failing first (5 red). Targeted run `Session15BatchRename`, `Session16`, `Session17`, `Session30`: 71 tests OK (includes the 150% display fit check). The 4,300-entity timing is inside the new class. Full suite not run (Eve runs it).
+
+### In progress
+
+- Nothing.
+
+### Next steps
+
+- Proposals 2, 3 and 4 of note 12 remain; release numbering is for Mark and Eve.
+
+### Known issues or blockers
+
+- None found. The offscreen font renders text as boxes, so the marks were checked by painting once and by the model tests, not by reading the text; a quick look on the desktop is worthwhile.
+
+### Files touched
+
+`fm_name_editor.py`, `tests/test_engine.py`, `CHANGELOG.md`, `docs/SESSION_HANDOFF.md`, `docs/SESSION_HANDOFF_ARCHIVE.md`.
+
+---
+
 ## 28 November 2026 (Europe/London) — Claude (Session 29)
 
 - **Tool:** Claude (claude.ai chat, working on this PC through Desktop Commander)
@@ -187,47 +221,3 @@ and Codex CLI. Update it at the end of every session.
 - Mark approved the push and publication. `main` (3 commits) and the tag `v3.11.1` went to origin; the release was published as Latest with the exe attached, and a fresh download checked: 49,061,343 bytes, digest matching the local hash. The browser's passkey prompt could not work in OpenBot's browser, so the release went out through `gh` after Mark re-signed in.
 
 ---
-
-## 25 November 2026 (Europe/London) — Claude Code (Session 25)
-
-- **Tool:** claude (Claude Code)
-- **Model:** Claude Opus 5.5 (`claude-opus-5-5`)
-- **Brief:** Eve's Session 25 brief for release 3.11 (private, in `notes/`), built on note 11 (a static bug hunt at `fd576c6`) and the two known issues in the Session 24 entry, with Mark's kick-off: targeted tests only, two local commits, no tag, build or push.
-- **Branch / commit:** main, local `8732239` `fix: keep unticked files out of Deploy, compare restore names exactly, undo restore flags`, then `chore: release 3.11`; not pushed, not tagged
-
-### Done this session
-
-- Stage 0: all four bugs (B1 to B4) and both Linux-only test failures (T1) still held at `fd576c6`; nothing was dropped.
-- Stage 1 (B1): `ReviewFile.writes` is False when a file's payload leaves every change out (`left_out` above 0, `included` 0), wherever it goes, so Deploy neither replaces nor creates its destination and the document is not rebound to it. A file with no changes at all is compared as before, so Deploy still copies it. `build_payload` and the writer are unchanged.
-- Stage 2 (B2): `_diff_rows` keeps `working_names` and `archived_names` on each row and shows two or more names each in quotes (`_shown_names`; a name never holds a quote). `fill_diff` puts the row on the tick box (`Qt.UserRole`; PySide6 hands back an equal dict, lists included), `ticked_rows` returns those rows, and `plan_selected_restore` compares the lists. A row without them is stale.
-- Stage 3 (B3): `apply_selected_restore` returns at once for an empty plan, and otherwise records the document first (`_note_lines_of`), so Undo and Redo carry `restore_pending`, `restored_from` and `whole_excluded`. With the document recorded, Save, Undo, Redo left a clean document flagged as a pending restore (the new test failed at that point), so `Operation._settle` now clears the three flags of a recorded document that an undo or redo leaves clean. Undo and Redo of a selected restore are now structural, so they reload the views, as the restore itself already did.
-- Stage 4 (B4): `show_diff(note)` puts the restore message ahead of "Comparing ...", of the comparison's sentence (`fill_diff(..., lead=...)`) and of a read error. Both restores pass it; choosing a copy passes none.
-- Stage 5 (T1): the two `Session19Engine` tests pick their paths per system. Every Windows assertion still runs on Windows; the letter-case check is Windows only. The POSIX values were checked here against `posixpath` versions of the same rules; Eve checks Linux in the full run.
-- Stage 6: user guide (Save and Deploy; Backups and overrides), CHANGELOG under Unreleased, public roadmap (3.11 under Next), and the oldest live handoff entry moved to the archive.
-- Stage 7 (release prep, approved by Mark): 3.11 in the module header and `VERSION`, a "Release 3.11" paragraph after 3.10's in the module docstring, the launcher banner (CRLF kept), the README badge, header lines (ready for release; not yet published), a "New in 3.11" paragraph above 3.10's, a history row and a "What 3.11 adds" block (no download link or SHA-256), the CHANGELOG header (ready for release) with `## 3.11 (25 November 2026)` and an empty Unreleased, and the public roadmap (3.11 now, 3.10 done).
-- Tests: new `Session25Review` (4), `Session25Engine` (8) and `Session25Window` (4, real worker threads). 15 failed before any fix; the Save, Undo, Redo test passed at first and failed once the document was recorded, as Stage 3 describes.
-
-### In progress
-
-- Nothing.
-
-### Next steps
-
-- Eve: run the full suite once (on Linux too, for the two `Session19Engine` tests), tag `v3.11`, build, and ask Mark before pushing.
-- Eve, when publishing: set the README and CHANGELOG status to released, drop "(ready for release; not yet published)" from "New in 3.11", add the download bullet and SHA-256, and set the Tests badge from the full run (395 at 3.10; this session adds 16).
-
-### Known issues / blockers
-
-- Found, not fixed (outside the brief): `roll_back_to` puts back a snapshot's restore flags. A roll back to a snapshot taken while a restore was pending, made after that restore was saved, leaves a clean file flagged as a pending restore, so later edits in it are grouped as a restore. That code is unchanged since Session 21.
-
-### Eve — release 3.11
-
-- Reviewed `8732239` and `1392eb5` against the brief: B1 to B4 and T1 done as briefed, Conventional Commits, no private files tracked, licence and copyright headers intact, no playthrough details. Version 3.11 agrees in the module header, `VERSION`, the launcher banner, the README, the CHANGELOG and the public roadmap.
-- Ran the full suite once, offscreen on Linux (Mark's choice, to spare this PC): 411 tests in about 16 s, all passing, 5 skipped because the game's own name files are not there. The two `Session19Engine` tests now pass on Linux.
-- Set both statuses to released, dropped "ready for release" from "New in 3.11", added the download bullet and set the Tests badge to 411. Built the Windows executable from the release source without launching it. Push and publication wait for Mark's confirmation.
-- The snapshot roll-back restore-flag bug above is in the private roadmap as a proposal for the next release.
-
-### Files touched
-
-- `fix` commit: `fm_name_editor.py`, `tests/test_engine.py`, `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/SESSION_HANDOFF.md`, `docs/SESSION_HANDOFF_ARCHIVE.md`
-- `chore` commit: `fm_name_editor.py`, `FM Name Editor.bat`, `README.md`, `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/SESSION_HANDOFF.md`

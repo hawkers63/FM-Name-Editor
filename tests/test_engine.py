@@ -12448,3 +12448,152 @@ class Session29Tray(_Session19Window, unittest.TestCase):
             win.tray_quit_act.trigger()
         self.assertFalse(win.isVisible())
         self.assertFalse(win.tray.isVisible())
+
+
+class Session30BatchReview(unittest.TestCase):
+    """Batch rename preview shows what changed, where it lives, and keeps explicit unticks."""
+
+    ROLE_SPANS = 0x0100 + 21        # Qt.UserRole + 21
+    SHARED = [
+        [("CLUB_NAME_CHANGE", 1, "Alpha United"), ("CLUB_NAME_CHANGE", 2, "Beta United")],
+        [("CLUB_NAME_CHANGE", 1, "Alpha United FC")]]
+
+    def window(self, tmp, files):
+        paths = []
+        for number, rows in enumerate(files):
+            path = Path(tmp) / f"names_{number}.lnc"
+            write_lnc(path, "# English clubs\r\n" + "".join(
+                f'"{field}"\t{ident}\t"{name}"\t""\r\n' for field, ident, name in rows))
+            paths.append(str(path))
+        win = make_window(self)
+        win.load(paths)
+        return win
+
+    def capture(self, win, **kwargs):
+        from PySide6.QtWidgets import QDialog
+
+        seen = []
+        with mock.patch.object(QDialog, "exec", lambda dialog: seen.append(dialog) or 0):
+            win.open_batch_rename(entities=win.visible_entities(), **kwargs)
+        return seen[0]
+
+    def test_changed_spans_split_repeated_changes(self):
+        text = "United and United"
+        before, after = editor.changed_spans(text, "Utd and Utd")
+        self.assertEqual([text[a:b] for a, b in before], ["United", "United"])
+        self.assertEqual([("Utd and Utd"[a:b]) for a, b in after], ["Utd", "Utd"])
+        self.assertEqual(editor.changed_spans("Same", "Same"), ([], []))
+        self.assertEqual(editor.changed_spans("Rovers", "FC Rovers"), ([], [(0, 3)]))
+
+    def test_preview_marks_each_change_and_keeps_plain_text(self):
+        from PySide6.QtCore import Qt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win = self.window(tmp, [[("CLUB_NAME_CHANGE", 1, "United v United"),
+                                     ("CLUB_NAME_CHANGE", 2, "Rovers")]])
+            try:
+                dialog = self.capture(win, initial_token="United", replacement="Utd")
+                model = dialog.preview_model
+                self.assertEqual(model.rowCount(), 1)
+                before, after = model.index(0, 4), model.index(0, 5)
+                self.assertEqual(model.data(before, Qt.DisplayRole), "United v United")
+                self.assertEqual(model.data(after, Qt.DisplayRole), "Utd v Utd")
+                self.assertEqual(model.data(before, self.ROLE_SPANS), [(0, 6), (9, 15)])
+                self.assertEqual(model.data(after, self.ROLE_SPANS), [(0, 3), (6, 9)])
+                spoken = model.data(after, Qt.AccessibleTextRole)
+                self.assertTrue(spoken.startswith("Utd v Utd"))
+                self.assertIn("changed", spoken)
+                self.assertIsNone(model.data(model.index(0, 1), self.ROLE_SPANS))
+            finally:
+                close_window(win)
+
+    def test_two_overrides_for_one_field_show_file_and_line(self):
+        from PySide6.QtCore import Qt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win = self.window(tmp, self.SHARED)
+            try:
+                dialog = self.capture(win, initial_token="United", replacement="Utd")
+                model = dialog.preview_model
+                self.assertEqual(model.rowCount(), 3)
+                column = model.HEADERS.index("Source file and line")
+                texts = {f"{model.data(model.index(row, 1), Qt.DisplayRole)}|"
+                         f"{model.data(model.index(row, column), Qt.DisplayRole)}"
+                         for row in range(3)}
+                self.assertEqual(texts, {"1|names_0.lnc, line 2", "1|names_1.lnc, line 2",
+                                         "2|"})
+                for row in range(3):
+                    tip = model.data(model.index(row, 5), Qt.ToolTipRole)
+                    self.assertIn(".lnc, line", tip)
+                    self.assertIn("Changed text", tip)
+            finally:
+                close_window(win)
+
+    def test_explicit_untick_survives_an_equivalent_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            win = self.window(tmp, self.SHARED)
+            try:
+                dialog = self.capture(win, initial_token="United", replacement="Utd")
+                beta = lambda: next(e for e in dialog.edits if e.before == "Beta United")
+                beta().included = False
+                dialog.whole_word.setChecked(False)     # a different rule, the same proposals
+                dialog.refresh_preview()
+                self.assertFalse(beta().included)
+                self.assertTrue(all(e.included for e in dialog.edits
+                                    if e.before != e.after and e.before != "Beta United"))
+                dialog.replace_edit.setText("Utd.")     # a different proposal: usual tick
+                dialog.refresh_preview()
+                self.assertTrue(beta().included)
+                dialog.replace_edit.setText("Utd")      # back to the first proposal: ticked
+                dialog.refresh_preview()
+                self.assertTrue(beta().included)
+            finally:
+                close_window(win)
+
+    def test_window_apply_leaves_unticked_line_and_is_one_undo_step(self):
+        from PySide6.QtWidgets import QDialog
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win = self.window(tmp, self.SHARED)
+            try:
+                original = [doc.to_bytes() for doc in win.docs]
+
+                def run(dialog):
+                    dialog.find_edit.setText("United")
+                    dialog.replace_edit.setText("Utd")
+                    dialog.refresh_preview()
+                    next(e for e in dialog.edits if e.before == "Beta United").included = False
+                    dialog.whole_word.setChecked(False)
+                    dialog.refresh_preview()
+                    dialog.accept_edits()
+                    return dialog.result()
+
+                with mock.patch.object(QDialog, "exec", run):
+                    win.open_batch_rename(entities=win.visible_entities())
+                self.assertEqual(win.undo_stack.count(), 1)
+                names = [entry.name for doc in win.docs for entry in doc.names()]
+                self.assertIn("Beta United", names)
+                self.assertEqual(sum("Utd" in name for name in names), 2)
+                win.undo_act.trigger()
+                self.assertEqual([doc.to_bytes() for doc in win.docs], original)
+            finally:
+                close_window(win)
+
+    def test_preview_of_4300_entities_answers_within_a_second(self):
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = [("CLUB_NAME_CHANGE", n, f"Town {n} United and United")
+                    for n in range(1, 4301)]
+            win = self.window(tmp, [rows])
+            try:
+                dialog = self.capture(win, initial_token="United", replacement="Utd")
+                self.assertEqual(dialog.preview_model.rowCount(), 4300)
+                dialog.whole_word.setChecked(False)
+                started = time.perf_counter()
+                dialog.refresh_preview()
+                for row in range(0, 4300, 20):
+                    dialog.preview_model.data(dialog.preview_model.index(row, 5), 0x0100 + 21)
+                self.assertLess(time.perf_counter() - started, 1.0)
+            finally:
+                close_window(win)

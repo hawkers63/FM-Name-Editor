@@ -111,6 +111,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import difflib
 import fnmatch
 import functools
 import hashlib
@@ -568,7 +569,14 @@ USER_GUIDE = (
      "with the matching preset (United → Utd and the rest), which you can clear or "
      "change. Short names already in the other form start unticked with a reason. "
      "Choose long names, short names or existing codes, review the live preview and "
-     "untick any change to leave it out. Apply is one undo step and writes nothing. "
+     "untick any change to leave it out. In Current and Proposed, the exact changed "
+     "words are marked in bold, struck through in Current and underlined in Proposed, "
+     "so a rule that changes a name in several places marks each place. When a field "
+     "has more than one override (for example the same ID in two files), the Source "
+     "column names the file and line of each. A line you untick stays unticked while "
+     "you adjust the rule, as long as its current and proposed text are unchanged; a "
+     "new or different proposal is ticked as usual. Apply is one undo step and writes "
+     "nothing. "
      "Tools > Harmonise terminology finds mixed club spellings and opens the same "
      "preview for a chosen direction. Ctrl+Shift+P searches commands, saved searches, "
      "collections and name words; F1 still lists keyboard shortcuts."),
@@ -3321,6 +3329,33 @@ class BulkEdit:
         self.after = after
         self.included = True
         self.reason = ""            # auto-untick note, shown as a row tooltip
+
+
+_SPAN_TOKENS = re.compile(r"\w+|\s+|[^\w\s]", re.UNICODE)
+
+
+def changed_spans(before: str, after: str):
+    """The character spans that differ, as (spans in before, spans in after).
+
+    Compared word by word, so a changed word is marked whole (United -> Utd)
+    rather than letter by letter, and a name changed in several places gives
+    one span for each place. Adjacent changed pieces join into one span.
+    """
+    def pieces(text):
+        return [(m.start(), m.end(), m.group()) for m in _SPAN_TOKENS.finditer(text)]
+
+    old, new = pieces(before), pieces(after)
+    matcher = difflib.SequenceMatcher(None, [p[2] for p in old], [p[2] for p in new],
+                                      autojunk=False)
+    spans_before, spans_after = [], []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        if i2 > i1:
+            spans_before.append((old[i1][0], old[i2 - 1][1]))
+        if j2 > j1:
+            spans_after.append((new[j1][0], new[j2 - 1][1]))
+    return spans_before, spans_after
 
 
 def _transform_name(kind: str, before: str, sponsors: list[str], rules: "Rules | None" = None) -> str:
@@ -7262,6 +7297,7 @@ def run_gui(paths):
     # The theme's colours as Qt colours, made once (see THEME). State text in
     # the grids is coloured as well as worded (STATE_COLOUR_NAMES).
     COLOURS = {name: QColor(value) for name, value in THEME.items()}
+    SPANS_ROLE = Qt.UserRole + 21       # a batch preview cell's changed spans (changed_spans)
     BADGE_ROLE = Qt.UserRole + 20       # a type cell's badge family (see badge_family)
     BADGE_SPACE = 18                    # the room a badge takes before the type's words
 
@@ -7374,6 +7410,53 @@ def run_gui(paths):
                 painter.drawPolyline([QPointF(x + s * 0.24, y + s * 0.52),
                                       QPointF(x + s * 0.43, y + s * 0.71),
                                       QPointF(x + s * 0.77, y + s * 0.31)])
+            painter.restore()
+
+    class ChangeSpanDelegate(QStyledItemDelegate):
+        """Draws a batch preview cell with each changed span marked.
+
+        A span is bold as well as coloured, so the mark does not rest on colour
+        alone: struck through in Current (the text going away), underlined in
+        Proposed (the text coming in). The cell's plain text stays its display
+        and accessible text; only the painting differs.
+        """
+
+        def paint(self, painter, option, index):
+            spans = index.data(SPANS_ROLE)
+            if not spans:
+                super().paint(painter, option, index)
+                return
+            opt = QStyleOptionViewItem(option)
+            self.initStyleOption(opt, index)
+            text, opt.text = opt.text, ""
+            widget = opt.widget
+            style = widget.style() if widget is not None else QApplication.style()
+            style.drawControl(QStyle.CE_ItemViewItem, opt, painter, widget)
+            rect = style.subElementRect(QStyle.SE_ItemViewItemText, opt, widget).adjusted(3, 0, -3, 0)
+            selected = bool(opt.state & QStyle.State_Selected)
+            plain = opt.palette.color(QPalette.HighlightedText if selected else QPalette.Text)
+            marked = plain if selected else COLOURS["edited"]
+            incoming = index.column() == 5
+            base = QFont(opt.font)
+            strong = QFont(base)
+            strong.setBold(True)
+            strong.setUnderline(incoming)
+            strong.setStrikeOut(not incoming)
+            painter.save()
+            painter.setClipRect(rect)
+            x = rect.left()
+            y = rect.top() + (rect.height() + QFontMetrics(base).ascent()
+                              - QFontMetrics(base).descent()) // 2
+            position = 0
+            for start, end in list(spans) + [(len(text), len(text))]:
+                for piece, font, colour in ((text[position:start], base, plain),
+                                            (text[start:end], strong, marked)):
+                    if piece:
+                        painter.setFont(font)
+                        painter.setPen(colour)
+                        painter.drawText(QPointF(x, y), piece)
+                        x += QFontMetrics(font).horizontalAdvance(piece)
+                position = end
             painter.restore()
 
     class BadgeDelegate(QStyledItemDelegate):
@@ -8994,18 +9077,35 @@ def run_gui(paths):
         """The batch preview keeps ticks on the edits, including hidden rows."""
 
         ticks_changed = Signal()
-        HEADERS = ("Use", "ID", "Entity name", "Field", "Current value", "Proposed value")
+        HEADERS = ("Use", "ID", "Entity name", "Field", "Current value", "Proposed value",
+                   "Source file and line")
 
         def __init__(self, parent=None):
             super().__init__(parent)
             self.rows = []
-            self.bold = QFont()
-            self.bold.setBold(True)
+            self._spans = {}
 
         def set_rows(self, edits):
             self.beginResetModel()
             self.rows = list(edits)
+            self._spans = {}
             self.endResetModel()
+
+        def spans_of(self, edit):
+            """(spans in Current, spans in Proposed) for a changed row, cached per row."""
+            found = self._spans.get(id(edit))
+            if found is None:
+                found = self._spans[id(edit)] = changed_spans(edit.before, edit.after)
+            return found
+
+        @staticmethod
+        def source_of(edit):
+            return f"{edit.entry.doc.path.name}, line {edit.entry.lineno}"
+
+        @staticmethod
+        def shared_field(edit):
+            """True when more than one override gives this entity the same field."""
+            return len(edit.entity.slots.get(edit.slot) or ()) > 1
 
         def rowCount(self, parent=QModelIndex()):
             return 0 if parent.isValid() else len(self.rows)
@@ -9043,16 +9143,21 @@ def run_gui(paths):
                               else (f"(unticked: {reason})" if reason else "(No change)"))
                 values = ("", entity.id, entity.name_in("long") or entity.name_in("name")
                           or entity.name_in("short"), labels.get(edit.slot, edit.slot),
-                          edit.before, after_text)
+                          edit.before, after_text,
+                          self.source_of(edit) if self.shared_field(edit) else "")
                 return values[column]
-            if role == FONT and column == 5 and changed:
-                return self.bold
-            if role == FOREGROUND and column == 5 and changed:
-                return COLOURS["edited"]
+            if role == SPANS_ROLE and column in (4, 5) and changed:
+                return self.spans_of(edit)[column - 4]
+            if role == Qt.AccessibleTextRole and column in (4, 5) and changed:
+                before_spans, after_spans = self.spans_of(edit)
+                text, spans = ((edit.before, before_spans) if column == 4
+                               else (edit.after, after_spans))
+                parts = ", ".join(repr(text[a:b]) for a, b in spans) or "text removed"
+                return f"{text}; changed: {parts}"
             if role == TOOLTIP:
                 if reason:
                     return reason
-                if column == 5 and changed:
+                if column in (4, 5) and changed:
                     start = 0
                     while (start < min(len(edit.before), len(edit.after))
                            and edit.before[start] == edit.after[start]):
@@ -9063,8 +9168,8 @@ def run_gui(paths):
                         end_before -= 1
                         end_after -= 1
                     return (f"Changed text: {edit.before[start:end_before]!r} → "
-                            f"{edit.after[start:end_after]!r}")
-                return f"{edit.entry.doc.path.name}, line {edit.entry.lineno}"
+                            f"{edit.after[start:end_after]!r}\n{self.source_of(edit)}")
+                return self.source_of(edit)
             return None
 
         def setData(self, index, value, role=EDIT):
@@ -9227,6 +9332,9 @@ def run_gui(paths):
             self.preview_model = BatchPreviewModel(self)
             self.table.setModel(self.preview_model)
             self.table.setItemDelegateForColumn(0, TickDelegate(self.table))
+            span_delegate = ChangeSpanDelegate(self.table)
+            self.table.setItemDelegateForColumn(4, span_delegate)
+            self.table.setItemDelegateForColumn(5, span_delegate)
             self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
             self.table.setAlternatingRowColors(True)
             self.table.setWordWrap(False)
@@ -9334,6 +9442,11 @@ def run_gui(paths):
                 slots.append("short")
             if self.target_code.isChecked():
                 slots.append("code")
+            # An explicit untick stays when the same physical line has exactly
+            # the same current and proposed values; anything new or different
+            # gets its usual tick.
+            unticked = {(id(edit.entry), edit.before, edit.after) for edit in self.edits
+                        if edit.before != edit.after and not edit.included}
             try:
                 self.edits = preview_batch_rename(
                     self.entities, self.current_rule(), slots=slots,
@@ -9341,6 +9454,10 @@ def run_gui(paths):
                                      and not self.target_short.isChecked()),
                     include_unchanged=True)
                 self._mark_short_already_target()
+                for edit in self.edits:
+                    if (edit.before != edit.after
+                            and (id(edit.entry), edit.before, edit.after) in unticked):
+                        edit.included = False
                 self.problem_label.setText("")
             except (ValueError, re.error) as exc:
                 self.edits = []
@@ -9403,8 +9520,10 @@ def run_gui(paths):
                 0: ["Use"], 1: [edit.entity.id for edit in rows],
                 2: [edit.entity.name_in("long") or edit.entity.name_in("name") for edit in rows],
                 3: ["Long name", "Short name", "Code"],
-                4: [edit.before for edit in rows], 5: [edit.after for edit in rows]},
-                {0: 52, 1: 96, 2: 210, 3: 125, 4: 240, 5: 240})
+                4: [edit.before for edit in rows], 5: [edit.after for edit in rows],
+                6: [self.preview_model.source_of(edit) for edit in rows
+                    if self.preview_model.shared_field(edit)]},
+                {0: 52, 1: 96, 2: 210, 3: 125, 4: 240, 5: 240, 6: 200})
             self.update_apply()
 
         def ticked(self):
