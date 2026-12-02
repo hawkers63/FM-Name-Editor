@@ -15,10 +15,11 @@ SETLOCAL EnableExtensions DisableDelayedExpansion
 :: ==============================================================
 
 set "PY="
+if exist "D:\AppData\Local\Programs\Python\Python311\python.exe" set "PY=D:\AppData\Local\Programs\Python\Python311\python.exe"
 for /f "delims=" %%I in ('where python 2^>nul') do (
     if not defined PY set "PY=%%I"
 )
-if not defined PY set "PY=C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe"
+if not defined PY set "PY=D:\AppData\Local\Programs\Python\Python311\python.exe"
 if not exist "%PY%" (
     color 0C
     echo Python was not found on PATH or at the fallback location:

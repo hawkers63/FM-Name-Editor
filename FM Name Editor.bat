@@ -13,12 +13,13 @@ SETLOCAL EnableExtensions DisableDelayedExpansion
 :: ==============================================================
 
 :: ---- Paths and settings --------------------------------------
-rem Prefer the interpreter on PATH. Fall back to the known 3.11 install.
+rem Prefer the relocated Python 3.11 (it has PySide6), then PATH.
 set "PY="
+if exist "D:\AppData\Local\Programs\Python\Python311\python.exe" set "PY=D:\AppData\Local\Programs\Python\Python311\python.exe"
 for /f "delims=" %%I in ('where python 2^>nul') do (
     if not defined PY set "PY=%%I"
 )
-if not defined PY set "PY=C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe"
+if not defined PY set "PY=D:\AppData\Local\Programs\Python\Python311\python.exe"
 set "APPDIR=C:\FM Name Editor"
 set "APP=%APPDIR%\fm_name_editor.py"
 
